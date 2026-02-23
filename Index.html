@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Control Financiero Familiar</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial; margin:0; background:#f2f4f8; }
+header { background:#1e2a38; color:white; padding:15px; text-align:center; }
+.container { padding:15px; }
+.card { background:white; padding:15px; border-radius:12px; margin-bottom:15px; box-shadow:0 4px 10px rgba(0,0,0,0.05); }
+input, select, button { width:100%; padding:8px; margin-top:6px; border-radius:8px; border:1px solid #ddd; }
+button { background:#2c7be5; color:white; border:none; font-weight:bold; }
+.small { font-size:13px; color:gray; }
+#loginScreen {
+position:fixed;top:0;left:0;width:100%;height:100%;
+background:#1e2a38;display:flex;
+justify-content:center;align-items:center;
+flex-direction:column;color:white;z-index:9999;
+}
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+<h2>Acceso</h2>
+<input type="password" id="passwordInput" placeholder="Contraseña">
+<button onclick="checkPassword()">Entrar</button>
+</div>
+
+<header>
+<h2>Control Financiero Familiar</h2>
+</header>
+
+<div class="container">
+
+<div class="card">
+<h3>Nuevo Movimiento</h3>
+
+<select id="month"></select>
+
+<select id="person">
+<option>Persona 1</option>
+<option>Persona 2</option>
+</select>
+
+<select id="type">
+<option>Gasto</option>
+<option>Ingreso</option>
+</select>
+
+<select id="category">
+<option>Vivienda</option>
+<option>Alimentación</option>
+<option>Tecnología</option>
+<option>Salud/Deporte</option>
+<option>Transporte</option>
+<option>Extras</option>
+</select>
+
+<input type="text" id="description" placeholder="Descripción">
+<input type="number" id="amount" placeholder="Importe €">
+<button onclick="addEntry()">Añadir</button>
+</div>
+
+<div class="card">
+<h3>Objetivo de ahorro mensual</h3>
+<input type="number" id="goal" placeholder="Ej: 500">
+<button onclick="saveGoal()">Guardar Objetivo</button>
+</div>
+
+<div class="card">
+<h3>Resumen</h3>
+<select id="filterMonth" onchange="updateUI()"></select>
+
+<p>Total Ingresos: <span id="income">0</span> €</p>
+<p>Total Gastos: <span id="expense">0</span> €</p>
+<p>Ahorro: <span id="savings">0</span> €</p>
+<p class="small">Objetivo: <span id="goalDisplay">0</span> €</p>
+<p class="small">Progreso: <span id="progress">0</span>%</p>
+
+<button onclick="exportCSV()">Exportar a Excel</button>
+</div>
+
+<div class="card">
+<canvas id="chart"></canvas>
+</div>
+
+</div>
+
+<script>
+const PASSWORD="1234"; // CAMBIA ESTA CONTRASEÑA
+
+function checkPassword(){
+if(document.getElementById("passwordInput").value===PASSWORD){
+document.getElementById("loginScreen").style.display="none";
+}else{alert("Contraseña incorrecta");}
+}
+
+let data=JSON.parse(localStorage.getItem("financeData"))||[];
+let goal=localStorage.getItem("goal")||0;
+document.getElementById("goalDisplay").innerText=goal;
+
+for(let i=1;i<=12;i++){
+document.getElementById("month").innerHTML+=`<option value="${i}">${i}</option>`;
+document.getElementById("filterMonth").innerHTML+=`<option value="${i}">${i}</option>`;
+}
+
+function saveGoal(){
+goal=document.getElementById("goal").value;
+localStorage.setItem("goal",goal);
+document.getElementById("goalDisplay").innerText=goal;
+updateUI();
+}
+
+function addEntry(){
+const month=document.getElementById("month").value;
+const person=document.getElementById("person").value;
+const type=document.getElementById("type").value;
+const category=document.getElementById("category").value;
+const description=document.getElementById("description").value;
+const amount=parseFloat(document.getElementById("amount").value);
+
+if(!month||!amount)return;
+
+data.push({month,person,type,category,description,amount});
+localStorage.setItem("financeData",JSON.stringify(data));
+updateUI();
+document.getElementById("description").value="";
+document.getElementById("amount").value="";
+}
+
+function updateUI(){
+const month=document.getElementById("filterMonth").value;
+let income=0,expense=0,categories={};
+
+data.filter(d=>d.month===month).forEach(d=>{
+if(d.type==="Ingreso")income+=d.amount;
+else expense+=d.amount;
+
+if(d.type==="Gasto"){
+if(!categories[d.category])categories[d.category]=0;
+categories[d.category]+=d.amount;
+}
+});
+
+let savings=income-expense;
+document.getElementById("income").innerText=income.toFixed(2);
+document.getElementById("expense").innerText=expense.toFixed(2);
+document.getElementById("savings").innerText=savings.toFixed(2);
+
+let progress=goal>0?((savings/goal)*100):0;
+document.getElementById("progress").innerText=progress.toFixed(0);
+
+updateChart(categories);
+}
+
+let chart;
+function updateChart(categories){
+const ctx=document.getElementById("chart").getContext("2d");
+if(chart)chart.destroy();
+chart=new Chart(ctx,{
+type:"doughnut",
+data:{labels:Object.keys(categories),
+datasets:[{data:Object.values(categories)}]}
+});
+}
+
+function exportCSV(){
+let csv="Mes,Persona,Tipo,Categoria,Descripcion,Importe\n";
+data.forEach(d=>{
+csv+=`${d.month},${d.person},${d.type},${d.category},${d.description},${d.amount}\n`;
+});
+let blob=new Blob([csv],{type:"text/csv"});
+let link=document.createElement("a");
+link.href=URL.createObjectURL(blob);
+link.download="control_finanzas.csv";
+link.click();
+}
+</script>
+
+</body>
+</html>
